@@ -1,189 +1,208 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Budget Performance Report</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light")}catch(e){}</script>
 <style>
-:root{--bg:#f6f7f4;--surface:#fff;--ink:#14232b;--muted:#5b6b73;--line:#dde2dd;--teal:#0f6e74;--sand:#c9b98a;--red:#b3322b;--green:#2e7d4f;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#10191d;--surface:#17232a;--ink:#e8eeee;--muted:#93a4ab;--line:#2a3a42;--teal:#4cb5ba;--sand:#b5a572;--red:#ee7b73;--green:#6cc48f;color-scheme:dark}}
+:root{--bg:#f4f6f3;--surface:#fff;--ink:#12232b;--muted:#5a6b73;--line:#dce2dd;--teal:#0f6e74;--sand:#c9a95a;--red:#b3322b;--red2:#fbe9e7;--green:#2e7d4f;color-scheme:light}
+[data-theme=dark]{--bg:#0e171b;--surface:#16222a;--ink:#e8eeee;--muted:#93a4ab;--line:#2a3a42;--teal:#4cb5ba;--sand:#d0b46a;--red:#ef7d75;--red2:#3a1f21;--green:#6cc48f;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Public Sans",system-ui,sans-serif}
-main{max-width:1200px;margin:0 auto;padding:24px 16px 64px}
-h1{font-size:1.6rem;margin:0 0 4px}
-.sub{color:var(--muted);margin:0 0 20px}
-.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+main{max-width:1280px;margin:0 auto;padding:24px 16px 64px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
+h1{font-size:1.7rem;margin:0}h2{font-size:1rem;margin:0 0 12px}
+.sub,.meta{color:var(--muted);font-size:.85rem;margin:2px 0 0}
 select,input,button{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
-button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
-input{flex:1;min-width:160px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px}
-.kpi{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px}
-.kpi span{display:block;color:var(--muted);font-size:.85rem}
+button{cursor:pointer}button:hover{border-color:var(--teal)}
+:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.alert{border:1px solid var(--red);background:var(--red2);border-radius:8px;padding:14px 16px;margin-bottom:16px;font-size:1.05rem}
+.alert b{color:var(--red)}.alert.ok{border-color:var(--green);background:var(--surface)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.bar input{flex:1;min-width:180px}.bar select{max-width:230px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.kpi,.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.kpi{padding:14px}.kpi span{display:block;color:var(--muted);font-size:.85rem}
 .kpi strong{font-size:1.5rem;font-variant-numeric:tabular-nums}
-.kpi.main strong{color:var(--teal)}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:20px}
-.panel h2{font-size:1rem;margin:0 0 12px}
-.chart{position:relative;height:420px}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;min-width:900px}
+.kpi.k-bal strong{color:var(--teal)}.kpi.k-over strong{color:var(--red)}
+.track{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:6px}
+.track i{display:block;height:100%;background:var(--teal)}
+.panel{padding:16px;margin-bottom:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.chart{position:relative;height:460px}.chart.s{height:340px}
+.scroll{overflow:auto;max-height:560px}
+table{border-collapse:collapse;width:100%;min-width:820px}
 th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
-th{cursor:pointer;position:sticky;top:0;background:var(--surface);font-weight:600}
-td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-td.neg{color:var(--red);font-weight:600}
-.meta{color:var(--muted);font-size:.85rem;margin-top:10px}
+th{position:sticky;top:0;background:var(--surface);font-weight:600}
+#tbl th{cursor:pointer}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.neg{color:var(--red);font-weight:600}
+tr.click{cursor:pointer}tr.click:hover td,tr.sel td{background:color-mix(in srgb,var(--teal) 10%,transparent)}
+tfoot td{font-weight:700;position:sticky;bottom:0;background:var(--surface)}
+.use{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.use .track{width:90px;margin:0}.use i.w{background:var(--sand)}.use i.r{background:var(--red)}
+.badge{display:inline-block;min-width:26px;text-align:center;border-radius:10px;padding:0 8px;font-weight:600;background:var(--line)}
+.badge.r{background:var(--red2);color:var(--red)}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.head h2{margin:0}
+.pager{display:flex;gap:8px;align-items:center;margin-top:10px}
 #err{color:var(--red);font-weight:600}
 </style>
 </head>
 <body>
 <main>
-  <h1>Budget Performance Report</h1>
-  <p class="sub" id="updated">Loading data…</p>
-  <p id="err"></p>
+<header class="top">
+  <div><h1>Budget Performance Report</h1><p class="sub" id="updated">Loading data…</p></div>
+  <button id="theme"></button>
+</header>
+<p id="err"></p>
+<div class="alert" id="alert"></div>
 
-  <div class="bar">
-    <select id="fDiv" aria-label="Division"><option value="">All divisions</option></select>
-    <select id="fSrc" aria-label="Funding source"><option value="">All funding sources</option></select>
-    <select id="fType" aria-label="Type"><option value="">All types</option></select>
-    <input id="q" type="search" placeholder="Search code or description" aria-label="Search">
-    <button id="csv">Download filtered CSV</button>
-  </div>
+<section class="bar">
+  <select id="fDiv" aria-label="Division"><option value="">All divisions</option></select>
+  <select id="fSrc" aria-label="Funding source"><option value="">All funding sources</option></select>
+  <select id="fType" aria-label="Type"><option value="">All types</option></select>
+  <select id="fCat" aria-label="Category"><option value="">All categories</option></select>
+  <select id="fStat" aria-label="Status"><option value="">All lines</option><option value="over">Overspent only</option><option value="ok">Within budget</option></select>
+  <input id="q" type="search" placeholder="Search code or description" aria-label="Search">
+  <button id="reset">Reset filters</button>
+</section>
 
-  <div class="kpis">
-    <div class="kpi"><span>Revised budget (expenses)</span><strong id="kBud">–</strong></div>
-    <div class="kpi"><span>Total expenses</span><strong id="kExp">–</strong></div>
-    <div class="kpi main"><span>Available balance</span><strong id="kBal">–</strong></div>
-    <div class="kpi"><span>Budget used</span><strong id="kPct">–</strong></div>
-    <div class="kpi"><span>Revenue collected</span><strong id="kRev">–</strong></div>
-    <div class="kpi"><span>Lines over budget</span><strong id="kOver">–</strong></div>
-  </div>
+<section class="kpis">
+  <div class="kpi"><span>Revised budget (expenses)</span><strong id="kBud">–</strong></div>
+  <div class="kpi"><span>Total expenses</span><strong id="kExp">–</strong></div>
+  <div class="kpi k-bal"><span>Available balance</span><strong id="kBal">–</strong></div>
+  <div class="kpi"><span>Budget used</span><strong id="kPct">–</strong><div class="track"><i id="kBar" style="width:0"></i></div></div>
+  <div class="kpi"><span>Revenue collected</span><strong id="kRev">–</strong></div>
+  <div class="kpi k-over"><span>Overspent lines</span><strong id="kOver">–</strong><span id="kOverAmt"></span></div>
+</section>
 
-  <div class="panel">
-    <h2>Revised budget vs total expenses, by division</h2>
-    <div class="chart"><canvas id="chart"></canvas></div>
-  </div>
+<div class="grid2">
+  <div class="panel"><h2>Revised budget vs total expenses by division</h2><div class="chart"><canvas id="c1"></canvas></div></div>
+  <div class="panel"><h2>Number of overspent lines by division</h2><div class="chart"><canvas id="c2"></canvas></div></div>
+</div>
+<div class="grid2">
+  <div class="panel"><h2>Spending by type</h2><div class="chart s"><canvas id="c3"></canvas></div></div>
+  <div class="panel"><h2>Ten largest overspends</h2><div class="chart s"><canvas id="c4"></canvas></div></div>
+</div>
 
-  <div class="panel">
-    <h2>Budget lines <span id="count" class="meta"></span></h2>
-    <div class="scroll"><table id="tbl"><thead></thead><tbody></tbody></table></div>
-    <p class="meta">Negative available balance (red) means spending is above the revised budget. Revenue is stored as credits (negative) in the source data and is shown as a positive amount in the Revenue card.</p>
-  </div>
+<div class="panel">
+  <div class="head"><h2>Division summary</h2><span class="meta">Select a row to filter the page to that division</span></div>
+  <div class="scroll"><table id="divTbl"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+</div>
+
+<div class="panel">
+  <div class="head"><h2>Overspent report <span class="meta" id="overMeta"></span></h2><button id="dlOver">Download overspent CSV</button></div>
+  <div class="scroll"><table id="overTbl"><thead></thead><tbody></tbody></table></div>
+  <p class="meta">A line is overspent when its available balance is below zero. Revenue lines are not counted.</p>
+</div>
+
+<div class="panel">
+  <div class="head"><h2>All budget lines <span class="meta" id="count"></span></h2><button id="dlAll">Download filtered CSV</button></div>
+  <div class="scroll"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+  <div class="pager"><button id="pPrev">Previous</button><span class="meta" id="pInfo"></span><button id="pNext">Next</button></div>
+</div>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
-const DATA_URL = "data/budget.csv";   // replace this file to update the report
-const REFRESH_MS = 5 * 60 * 1000;     // re-check the data every 5 minutes
+const DATA_URL="data/budget.csv", REFRESH_MS=5*60*1000, PAGE=50;
+const COLS=[["code","Code"],["desc","Description"],["div","Division"],["src","Source"],["type","Type"],["orig","Original budget",1],["rev","Revised budget",1],["pay","Payment",1],["po","PO",1],["pr","PR",1],["tot","Total expenses",1],["avail","Available balance",1]];
+const FILTERS=[["fDiv","div"],["fSrc","src"],["fType","type"],["fCat","desc"]];
+const PAL=["#0f6e74","#c9a95a","#5b8fb9","#8a6bb0","#6aa56f","#c77b4a"];
+let rows=[], sort={k:"code",dir:1}, page=0; const charts={};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const money=(v,d=0)=>(v<0?"-":"")+"$"+Math.abs(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const short=v=>{const a=Math.abs(v);return (v<0?"-":"")+"$"+(a>=1e6?(a/1e6).toFixed(1)+"M":a>=1e3?Math.round(a/1e3)+"K":Math.round(a))};
+const sum=(l,k)=>l.reduce((a,r)=>a+r[k],0);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const isOver=r=>r.type!=="Revenue"&&r.avail<-0.005;
 
-const COLS = [
-  ["code","Code"],["desc","Description"],["div","Division"],["src","Source"],["type","Type"],
-  ["orig","Original Budget",1],["rev","Revised Budget",1],["pay","Payment",1],["po","PO",1],["pr","PR",1],
-  ["tot","Total Exps",1],["avail","Available Balance",1]
-];
-let rows = [], sort = {k:"code", dir:1}, chart;
-const $ = id => document.getElementById(id);
-const money = (v, d=0) => (v<0?"-":"") + "$" + Math.abs(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
-
-function num(v){
-  if(v==null) return 0;
-  let s = String(v).trim().replace(/,/g,""), neg = /^\(.*\)$/.test(s);
-  const n = parseFloat(s.replace(/[()]/g,""));
-  return isNaN(n) ? 0 : (neg ? -n : n);
-}
-
-function normalise(raw){
-  return raw.map(r => {
-    const k = {}; Object.keys(r).forEach(h => k[h.replace(/\s+/g," ").trim().toLowerCase()] = r[h]);
-    const get = p => { const key = Object.keys(k).find(x => x.startsWith(p)); return key ? k[key] : ""; };
-    return {
-      code:(get("coding block")||"").trim(), desc:(get("description")||"").trim(),
-      div:(get("division")||"").trim(), src:(get("source")||"").trim(), type:(get("type")||"").trim(),
-      orig:num(get("original")), rev:num(get("revised")), pay:num(get("payment")),
-      po:num(get("po")), pr:num(get("pr")), tot:num(get("totalexps")), avail:num(get("available"))
-    };
-  }).filter(r => r.code);
-}
+function num(v){if(v==null)return 0;let s=String(v).trim().replace(/,/g,""),neg=/^\(.*\)$/.test(s);const n=parseFloat(s.replace(/[()]/g,""));return isNaN(n)?0:(neg?-n:n)}
+function normalise(raw){return raw.map(r=>{const k={};Object.keys(r).forEach(h=>k[h.replace(/\s+/g," ").trim().toLowerCase()]=r[h]);
+  const g=p=>{const key=Object.keys(k).find(x=>x.startsWith(p));return key?k[key]:""};
+  return{code:(g("coding block")||"").trim(),desc:(g("description")||"").trim(),div:(g("division")||"").trim(),src:(g("source")||"").trim(),type:(g("type")||"").trim(),
+    orig:num(g("original")),rev:num(g("revised")),pay:num(g("payment")),po:num(g("po")),pr:num(g("pr")),tot:num(g("totalexps")),avail:num(g("available"))}}).filter(r=>r.code)}
 
 async function load(){
   try{
-    const res = await fetch(DATA_URL + "?t=" + Date.now(), {cache:"no-store"});
-    if(!res.ok) throw new Error("Could not load " + DATA_URL + " (" + res.status + ")");
-    const text = await res.text();
-    const parsed = Papa.parse(text, {header:true, skipEmptyLines:true});
-    rows = normalise(parsed.data);
-    $("err").textContent = "";
-    $("updated").textContent = "Data loaded " + new Date().toLocaleString() + " · " + rows.length + " lines";
-    fillFilters(); render();
-  }catch(e){ $("err").textContent = e.message; }
+    const res=await fetch(DATA_URL+"?t="+Date.now(),{cache:"no-store"});
+    if(!res.ok)throw new Error("Could not load "+DATA_URL+" ("+res.status+")");
+    const text=(await res.text()).replace(/^\uFEFF/,"");
+    rows=normalise(Papa.parse(text,{header:true,skipEmptyLines:true}).data);
+    $("err").textContent="";
+    $("updated").textContent="Data loaded "+new Date().toLocaleString()+" · "+rows.length+" budget lines";
+    fillFilters();render();
+  }catch(e){$("err").textContent=e.message}
 }
+function fillFilters(){FILTERS.forEach(([id,key])=>{const s=$(id),cur=s.value,first=s.options[0].outerHTML,vals=[...new Set(rows.map(r=>r[key]))].filter(Boolean).sort();
+  s.innerHTML=first+vals.map(v=>`<option>${esc(v)}</option>`).join("");s.value=vals.includes(cur)?cur:""})}
 
-function fillFilters(){
-  [["fDiv","div"],["fSrc","src"],["fType","type"]].forEach(([id,key])=>{
-    const sel = $(id), cur = sel.value, first = sel.options[0].outerHTML;
-    const vals = [...new Set(rows.map(r=>r[key]))].sort();
-    sel.innerHTML = first + vals.map(v=>`<option>${v.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</option>`).join("");
-    sel.value = vals.includes(cur) ? cur : "";
-  });
+function filtered(skipDiv){
+  const v=id=>$(id).value,q=v("q").toLowerCase(),st=v("fStat");
+  return rows.filter(r=>(skipDiv||!v("fDiv")||r.div===v("fDiv"))&&(!v("fSrc")||r.src===v("fSrc"))&&(!v("fType")||r.type===v("fType"))&&(!v("fCat")||r.desc===v("fCat"))&&(!st||(st==="over")===isOver(r))&&(!q||r.code.includes(q)||r.desc.toLowerCase().includes(q)));
 }
-
-function filtered(){
-  const d=$("fDiv").value, s=$("fSrc").value, t=$("fType").value, q=$("q").value.toLowerCase();
-  return rows.filter(r => (!d||r.div===d) && (!s||r.src===s) && (!t||r.type===t) &&
-    (!q || r.code.includes(q) || r.desc.toLowerCase().includes(q)));
-}
+function byDiv(list){const m={};list.filter(r=>r.type!=="Revenue").forEach(r=>{const o=m[r.div]||(m[r.div]={n:0,b:0,s:0,a:0,over:0,amt:0});o.n++;o.b+=r.rev;o.s+=r.tot;o.a+=r.avail;if(isOver(r)){o.over++;o.amt-=r.avail}});return m}
+function mk(id,cfg){if(charts[id])charts[id].destroy();charts[id]=new Chart($(id),cfg)}
+const hbar=(labels,sets,fmt)=>({type:"bar",data:{labels,datasets:sets},options:{indexAxis:"y",maintainAspectRatio:false,animation:false,plugins:{legend:{display:sets.length>1},tooltip:{callbacks:{label:c=>c.dataset.label+": "+fmt(c.parsed.x)}}},scales:{x:{ticks:{callback:v=>fmt(v),precision:0}},y:{grid:{display:false},ticks:{color:css("--ink")}}}}});
+const csvOut=(name,data)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([Papa.unparse(data)],{type:"text/csv"}));a.download=name;a.click()};
 
 function render(){
-  const f = filtered();
-  const exp = f.filter(r => r.type !== "Revenue"), rev = f.filter(r => r.type === "Revenue");
-  const bud = exp.reduce((a,r)=>a+r.rev,0), spent = exp.reduce((a,r)=>a+r.tot,0);
-  $("kBud").textContent = money(bud); $("kExp").textContent = money(spent);
-  $("kBal").textContent = money(bud-spent);
-  $("kPct").textContent = bud>0 ? (spent/bud*100).toFixed(1)+"%" : "–";
-  $("kRev").textContent = money(-rev.reduce((a,r)=>a+r.tot,0));
-  $("kOver").textContent = exp.filter(r=>r.avail<0).length;
+  Chart.defaults.color=css("--muted");Chart.defaults.borderColor=css("--line");Chart.defaults.font.family='"Public Sans",system-ui,sans-serif';
+  const f=filtered(),exp=f.filter(r=>r.type!=="Revenue"),rev=f.filter(r=>r.type==="Revenue"),over=exp.filter(isOver).sort((a,b)=>a.avail-b.avail);
+  const bud=sum(exp,"rev"),spent=sum(exp,"tot"),overAmt=-sum(over,"avail"),pct=bud>0?spent/bud*100:0,nDiv=new Set(over.map(r=>r.div)).size;
 
-  // chart by division
-  const by = {};
-  exp.forEach(r => { const o = by[r.div] ||= {b:0,s:0}; o.b+=r.rev; o.s+=r.tot; });
-  const labels = Object.keys(by).sort();
-  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  if(chart) chart.destroy();
-  chart = new Chart($("chart"), {
-    type:"bar",
-    data:{labels, datasets:[
-      {label:"Revised budget", data:labels.map(l=>by[l].b), backgroundColor:css("--sand")},
-      {label:"Total expenses", data:labels.map(l=>by[l].s), backgroundColor:css("--teal")}
-    ]},
-    options:{indexAxis:"y", maintainAspectRatio:false, animation:false,
-      plugins:{legend:{labels:{color:css("--ink")}}, tooltip:{callbacks:{label:c=>c.dataset.label+": "+money(c.parsed.x)}}},
-      scales:{x:{ticks:{color:css("--muted"),callback:v=>"$"+(v/1e6).toFixed(1)+"M"},grid:{color:css("--line")}},
-              y:{ticks:{color:css("--ink")},grid:{display:false}}}}
-  });
+  $("kBud").textContent=money(bud);$("kExp").textContent=money(spent);$("kBal").textContent=money(bud-spent);
+  $("kPct").textContent=bud>0?pct.toFixed(1)+"%":"–";$("kBar").style.width=Math.min(100,pct)+"%";
+  $("kRev").textContent=money(-sum(rev,"tot"));$("kOver").textContent=over.length;$("kOverAmt").textContent=over.length?money(overAmt)+" over budget":"None";
+  const al=$("alert");al.className="alert"+(over.length?"":" ok");
+  al.innerHTML=over.length?`<b>${over.length} overspent line${over.length>1?"s":""}</b> in ${nDiv} division${nDiv>1?"s":""}, ${money(overAmt)} above their revised budgets.`:"No overspent lines in the current selection.";
 
-  // table
-  f.sort((a,b)=>{const x=a[sort.k],y=b[sort.k];return (x>y?1:x<y?-1:0)*sort.dir});
-  $("tbl").tHead.innerHTML = "<tr>"+COLS.map(([k,l,n])=>`<th class="${n?"n":""}" data-k="${k}">${l}${sort.k===k?(sort.dir>0?" ▲":" ▼"):""}</th>`).join("")+"</tr>";
-  const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
-  $("tbl").tBodies[0].innerHTML = f.map(r=>"<tr>"+COLS.map(([k,,n])=>{
-    const v=r[k]; const neg = k==="avail" && v<0 && r.type!=="Revenue";
-    return `<td class="${n?"n":""} ${neg?"neg":""}">${n?money(v,2):esc(v)}</td>`;
-  }).join("")+"</tr>").join("");
-  $("count").textContent = "· " + f.length + " shown";
+  // charts by division (ignores the division filter so all divisions stay visible)
+  const bd=byDiv(filtered(true)),ds=Object.keys(bd).sort();
+  mk("c1",hbar(ds,[{label:"Revised budget",data:ds.map(d=>bd[d].b),backgroundColor:css("--sand")},{label:"Total expenses",data:ds.map(d=>bd[d].s),backgroundColor:css("--teal")}],short));
+  mk("c2",hbar(ds,[{label:"Overspent lines",data:ds.map(d=>bd[d].over),backgroundColor:css("--red")}],v=>String(v)));
+  const bt={};exp.forEach(r=>bt[r.type]=(bt[r.type]||0)+Math.max(r.tot,0));const tk=Object.keys(bt);
+  mk("c3",{type:"doughnut",data:{labels:tk,datasets:[{data:tk.map(k=>bt[k]),backgroundColor:PAL,borderColor:css("--surface")}]},options:{maintainAspectRatio:false,animation:false,plugins:{legend:{position:"right"},tooltip:{callbacks:{label:c=>c.label+": "+money(c.parsed)}}}}});
+  const top=over.slice(0,10);
+  mk("c4",hbar(top.map(r=>r.code+" "+r.desc.slice(0,22)+" ("+r.div.slice(0,4)+")"),[{label:"Overspent by",data:top.map(r=>-r.avail),backgroundColor:css("--red")}],short));
+
+  // division summary
+  $("divTbl").tHead.innerHTML="<tr><th>Division</th><th class=n>Lines</th><th class=n>Revised budget</th><th class=n>Total expenses</th><th class=n>Available</th><th class=n>Used</th><th class=n>Overspent lines</th><th class=n>Overspent amount</th></tr>";
+  $("divTbl").tBodies[0].innerHTML=ds.map(d=>{const o=bd[d],p=o.b>0?o.s/o.b*100:0;
+    return `<tr class="click ${$("fDiv").value===d?"sel":""}" data-div="${esc(d)}"><td>${esc(d)}</td><td class=n>${o.n}</td><td class=n>${money(o.b)}</td><td class=n>${money(o.s)}</td><td class="n ${o.a<0?"neg":""}">${money(o.a)}</td><td class=n><div class=use><span>${p.toFixed(1)}%</span><div class=track><i class="${p>100?"r":p>90?"w":""}" style="width:${Math.min(100,p)}%"></i></div></div></td><td class=n><span class="badge ${o.over?"r":""}">${o.over}</span></td><td class="n ${o.amt?"neg":""}">${money(o.amt)}</td></tr>`}).join("");
+  const T=Object.values(bd);$("divTbl").tFoot.innerHTML=`<tr><td>Total</td><td class=n>${sum(T,"n")}</td><td class=n>${money(sum(T,"b"))}</td><td class=n>${money(sum(T,"s"))}</td><td class=n>${money(sum(T,"a"))}</td><td></td><td class=n>${sum(T,"over")}</td><td class=n>${money(sum(T,"amt"))}</td></tr>`;
+
+  // overspent report
+  $("overMeta").textContent="· "+over.length+" lines · "+money(overAmt)+" total";
+  $("overTbl").tHead.innerHTML="<tr><th>Division</th><th>Code</th><th>Description</th><th>Source</th><th class=n>Revised budget</th><th class=n>Total expenses</th><th class=n>Overspent by</th></tr>";
+  $("overTbl").tBodies[0].innerHTML=over.map(r=>`<tr><td>${esc(r.div)}</td><td>${esc(r.code)}</td><td>${esc(r.desc)}</td><td>${esc(r.src)}</td><td class=n>${money(r.rev,2)}</td><td class=n>${money(r.tot,2)}</td><td class="n neg">${money(-r.avail,2)}</td></tr>`).join("")||'<tr><td colspan=7>No overspent lines.</td></tr>';
+
+  // all lines
+  f.sort((a,b)=>{const x=a[sort.k],y=b[sort.k];return(x>y?1:x<y?-1:0)*sort.dir});
+  const pages=Math.max(1,Math.ceil(f.length/PAGE));page=Math.min(page,pages-1);
+  $("tbl").tHead.innerHTML="<tr>"+COLS.map(([k,l,n])=>`<th class="${n?"n":""}" data-k="${k}">${l}${sort.k===k?(sort.dir>0?" ▲":" ▼"):""}</th>`).join("")+"</tr>";
+  $("tbl").tBodies[0].innerHTML=f.slice(page*PAGE,page*PAGE+PAGE).map(r=>"<tr>"+COLS.map(([k,,n])=>`<td class="${n?"n":""} ${k==="avail"&&isOver(r)?"neg":""}">${n?money(r[k],2):esc(r[k])}</td>`).join("")+"</tr>").join("");
+  $("count").textContent="· "+f.length+" lines";$("pInfo").textContent="Page "+(page+1)+" of "+pages;
+  $("pPrev").disabled=page===0;$("pNext").disabled=page>=pages-1;
+  $("theme").textContent=document.documentElement.dataset.theme==="dark"?"Light mode":"Dark mode";
 }
 
-document.addEventListener("click", e => {
-  const th = e.target.closest("th[data-k]"); if(!th) return;
-  const k = th.dataset.k; sort = {k, dir: sort.k===k ? -sort.dir : 1}; render();
-});
-["fDiv","fSrc","fType"].forEach(id => $(id).addEventListener("change", render));
-$("q").addEventListener("input", render);
-$("csv").addEventListener("click", () => {
-  const blob = new Blob([Papa.unparse(filtered())], {type:"text/csv"});
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "budget-filtered.csv"; a.click();
-});
-
-load(); setInterval(load, REFRESH_MS);
+const again=()=>{page=0;render()};
+FILTERS.concat([["fStat"]]).forEach(([id])=>$(id).addEventListener("change",again));
+$("q").addEventListener("input",again);
+$("reset").addEventListener("click",()=>{["fDiv","fSrc","fType","fCat","fStat","q"].forEach(id=>$(id).value="");again()});
+$("pPrev").addEventListener("click",()=>{page--;render()});$("pNext").addEventListener("click",()=>{page++;render()});
+$("tbl").addEventListener("click",e=>{const th=e.target.closest("th[data-k]");if(!th)return;const k=th.dataset.k;sort={k,dir:sort.k===k?-sort.dir:1};render()});
+$("divTbl").addEventListener("click",e=>{const tr=e.target.closest("tr[data-div]");if(!tr)return;const s=$("fDiv");s.value=s.value===tr.dataset.div?"":tr.dataset.div;again()});
+$("theme").addEventListener("click",()=>{const t=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=t;try{localStorage.setItem("theme",t)}catch(e){}render()});
+$("dlAll").addEventListener("click",()=>csvOut("budget-filtered.csv",filtered()));
+$("dlOver").addEventListener("click",()=>csvOut("overspent-report.csv",filtered().filter(isOver).map(r=>({Division:r.div,Code:r.code,Description:r.desc,Source:r.src,"Revised budget":r.rev,"Total expenses":r.tot,"Overspent by":-r.avail}))));
+load();setInterval(load,REFRESH_MS);
 </script>
 </body>
 </html>
