@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budget Performance Report</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#f6f7f4;--surface:#fff;--ink:#14232b;--muted:#5b6b73;--line:#dde2dd;--teal:#0f6e74;--sand:#c9b98a;--red:#b3322b;--green:#2e7d4f;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#10191d;--surface:#17232a;--ink:#e8eeee;--muted:#93a4ab;--line:#2a3a42;--teal:#4cb5ba;--sand:#b5a572;--red:#ee7b73;--green:#6cc48f;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Public Sans",system-ui,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.6rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+select,input,button{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+input{flex:1;min-width:160px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px}
+.kpi span{display:block;color:var(--muted);font-size:.85rem}
+.kpi strong{font-size:1.5rem;font-variant-numeric:tabular-nums}
+.kpi.main strong{color:var(--teal)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:20px}
+.panel h2{font-size:1rem;margin:0 0 12px}
+.chart{position:relative;height:420px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:900px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{cursor:pointer;position:sticky;top:0;background:var(--surface);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.neg{color:var(--red);font-weight:600}
+.meta{color:var(--muted);font-size:.85rem;margin-top:10px}
+#err{color:var(--red);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <h1>Budget Performance Report</h1>
+  <p class="sub" id="updated">Loading data…</p>
+  <p id="err"></p>
+
+  <div class="bar">
+    <select id="fDiv" aria-label="Division"><option value="">All divisions</option></select>
+    <select id="fSrc" aria-label="Funding source"><option value="">All funding sources</option></select>
+    <select id="fType" aria-label="Type"><option value="">All types</option></select>
+    <input id="q" type="search" placeholder="Search code or description" aria-label="Search">
+    <button id="csv">Download filtered CSV</button>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><span>Revised budget (expenses)</span><strong id="kBud">–</strong></div>
+    <div class="kpi"><span>Total expenses</span><strong id="kExp">–</strong></div>
+    <div class="kpi main"><span>Available balance</span><strong id="kBal">–</strong></div>
+    <div class="kpi"><span>Budget used</span><strong id="kPct">–</strong></div>
+    <div class="kpi"><span>Revenue collected</span><strong id="kRev">–</strong></div>
+    <div class="kpi"><span>Lines over budget</span><strong id="kOver">–</strong></div>
+  </div>
+
+  <div class="panel">
+    <h2>Revised budget vs total expenses, by division</h2>
+    <div class="chart"><canvas id="chart"></canvas></div>
+  </div>
+
+  <div class="panel">
+    <h2>Budget lines <span id="count" class="meta"></span></h2>
+    <div class="scroll"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+    <p class="meta">Negative available balance (red) means spending is above the revised budget. Revenue is stored as credits (negative) in the source data and is shown as a positive amount in the Revenue card.</p>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const DATA_URL = "data/budget.csv";   // replace this file to update the report
+const REFRESH_MS = 5 * 60 * 1000;     // re-check the data every 5 minutes
+
+const COLS = [
+  ["code","Code"],["desc","Description"],["div","Division"],["src","Source"],["type","Type"],
+  ["orig","Original Budget",1],["rev","Revised Budget",1],["pay","Payment",1],["po","PO",1],["pr","PR",1],
+  ["tot","Total Exps",1],["avail","Available Balance",1]
+];
+let rows = [], sort = {k:"code", dir:1}, chart;
+const $ = id => document.getElementById(id);
+const money = (v, d=0) => (v<0?"-":"") + "$" + Math.abs(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+
+function num(v){
+  if(v==null) return 0;
+  let s = String(v).trim().replace(/,/g,""), neg = /^\(.*\)$/.test(s);
+  const n = parseFloat(s.replace(/[()]/g,""));
+  return isNaN(n) ? 0 : (neg ? -n : n);
+}
+
+function normalise(raw){
+  return raw.map(r => {
+    const k = {}; Object.keys(r).forEach(h => k[h.replace(/\s+/g," ").trim().toLowerCase()] = r[h]);
+    const get = p => { const key = Object.keys(k).find(x => x.startsWith(p)); return key ? k[key] : ""; };
+    return {
+      code:(get("coding block")||"").trim(), desc:(get("description")||"").trim(),
+      div:(get("division")||"").trim(), src:(get("source")||"").trim(), type:(get("type")||"").trim(),
+      orig:num(get("original")), rev:num(get("revised")), pay:num(get("payment")),
+      po:num(get("po")), pr:num(get("pr")), tot:num(get("totalexps")), avail:num(get("available"))
+    };
+  }).filter(r => r.code);
+}
+
+async function load(){
+  try{
+    const res = await fetch(DATA_URL + "?t=" + Date.now(), {cache:"no-store"});
+    if(!res.ok) throw new Error("Could not load " + DATA_URL + " (" + res.status + ")");
+    const text = await res.text();
+    const parsed = Papa.parse(text, {header:true, skipEmptyLines:true});
+    rows = normalise(parsed.data);
+    $("err").textContent = "";
+    $("updated").textContent = "Data loaded " + new Date().toLocaleString() + " · " + rows.length + " lines";
+    fillFilters(); render();
+  }catch(e){ $("err").textContent = e.message; }
+}
+
+function fillFilters(){
+  [["fDiv","div"],["fSrc","src"],["fType","type"]].forEach(([id,key])=>{
+    const sel = $(id), cur = sel.value, first = sel.options[0].outerHTML;
+    const vals = [...new Set(rows.map(r=>r[key]))].sort();
+    sel.innerHTML = first + vals.map(v=>`<option>${v.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</option>`).join("");
+    sel.value = vals.includes(cur) ? cur : "";
+  });
+}
+
+function filtered(){
+  const d=$("fDiv").value, s=$("fSrc").value, t=$("fType").value, q=$("q").value.toLowerCase();
+  return rows.filter(r => (!d||r.div===d) && (!s||r.src===s) && (!t||r.type===t) &&
+    (!q || r.code.includes(q) || r.desc.toLowerCase().includes(q)));
+}
+
+function render(){
+  const f = filtered();
+  const exp = f.filter(r => r.type !== "Revenue"), rev = f.filter(r => r.type === "Revenue");
+  const bud = exp.reduce((a,r)=>a+r.rev,0), spent = exp.reduce((a,r)=>a+r.tot,0);
+  $("kBud").textContent = money(bud); $("kExp").textContent = money(spent);
+  $("kBal").textContent = money(bud-spent);
+  $("kPct").textContent = bud>0 ? (spent/bud*100).toFixed(1)+"%" : "–";
+  $("kRev").textContent = money(-rev.reduce((a,r)=>a+r.tot,0));
+  $("kOver").textContent = exp.filter(r=>r.avail<0).length;
+
+  // chart by division
+  const by = {};
+  exp.forEach(r => { const o = by[r.div] ||= {b:0,s:0}; o.b+=r.rev; o.s+=r.tot; });
+  const labels = Object.keys(by).sort();
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  if(chart) chart.destroy();
+  chart = new Chart($("chart"), {
+    type:"bar",
+    data:{labels, datasets:[
+      {label:"Revised budget", data:labels.map(l=>by[l].b), backgroundColor:css("--sand")},
+      {label:"Total expenses", data:labels.map(l=>by[l].s), backgroundColor:css("--teal")}
+    ]},
+    options:{indexAxis:"y", maintainAspectRatio:false, animation:false,
+      plugins:{legend:{labels:{color:css("--ink")}}, tooltip:{callbacks:{label:c=>c.dataset.label+": "+money(c.parsed.x)}}},
+      scales:{x:{ticks:{color:css("--muted"),callback:v=>"$"+(v/1e6).toFixed(1)+"M"},grid:{color:css("--line")}},
+              y:{ticks:{color:css("--ink")},grid:{display:false}}}}
+  });
+
+  // table
+  f.sort((a,b)=>{const x=a[sort.k],y=b[sort.k];return (x>y?1:x<y?-1:0)*sort.dir});
+  $("tbl").tHead.innerHTML = "<tr>"+COLS.map(([k,l,n])=>`<th class="${n?"n":""}" data-k="${k}">${l}${sort.k===k?(sort.dir>0?" ▲":" ▼"):""}</th>`).join("")+"</tr>";
+  const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  $("tbl").tBodies[0].innerHTML = f.map(r=>"<tr>"+COLS.map(([k,,n])=>{
+    const v=r[k]; const neg = k==="avail" && v<0 && r.type!=="Revenue";
+    return `<td class="${n?"n":""} ${neg?"neg":""}">${n?money(v,2):esc(v)}</td>`;
+  }).join("")+"</tr>").join("");
+  $("count").textContent = "· " + f.length + " shown";
+}
+
+document.addEventListener("click", e => {
+  const th = e.target.closest("th[data-k]"); if(!th) return;
+  const k = th.dataset.k; sort = {k, dir: sort.k===k ? -sort.dir : 1}; render();
+});
+["fDiv","fSrc","fType"].forEach(id => $(id).addEventListener("change", render));
+$("q").addEventListener("input", render);
+$("csv").addEventListener("click", () => {
+  const blob = new Blob([Papa.unparse(filtered())], {type:"text/csv"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "budget-filtered.csv"; a.click();
+});
+
+load(); setInterval(load, REFRESH_MS);
+</script>
+</body>
+</html>
